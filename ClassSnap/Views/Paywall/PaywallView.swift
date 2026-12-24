@@ -5,7 +5,7 @@ struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
     private let manager = EntitlementManager.shared
 
-    @State private var selectedIndex: Int = 2
+    @State private var selectedIndex: Int = 0
     @State private var showRestoreAlert = false
     @State private var restoreMessage = ""
     @State private var offeringsLoadFailed = false
@@ -23,12 +23,11 @@ struct PaywallView: View {
         var isOneTime: Bool = false   // 買い切り（非消耗型）プラン
     }
 
+    // プランは「月額」と「買い切り」の2つのみ。
+    // 価格（月額150円／買い切り1500円）は App Store Connect 側で設定する。
     private let plans: [PlanInfo] = [
-        PlanInfo(label: "月額",         packageId: "$rc_monthly",   months: 1),
-        PlanInfo(label: "2ヶ月",        packageId: "$rc_two_month", months: 2),
-        PlanInfo(label: "学期（6ヶ月）", packageId: "$rc_six_month", months: 6),
-        PlanInfo(label: "年間",         packageId: "$rc_annual",    months: 12),
-        PlanInfo(label: "買い切り",      packageId: "$rc_lifetime",  months: 0, isOneTime: true),
+        PlanInfo(label: "月額",     packageId: "$rc_monthly",  months: 1),
+        PlanInfo(label: "買い切り", packageId: "$rc_lifetime", months: 0, isOneTime: true),
     ]
 
     /// 利用規約（Apple標準EULA）とプライバシーポリシーのURL。
@@ -355,7 +354,7 @@ struct PaywallView: View {
     }
 
     private var footerNote: some View {
-        Text("コマフォト Pro（月額／2ヶ月／6ヶ月／年間の自動更新サブスクリプション、または買い切り）。サブスクリプションの各プランは初回7日間無料でお試しいただけます（無料トライアルの対象となるのは初めてご利用の方のみです）。無料期間中に解約しない限り、無料期間の終了時に選択したプランの料金が Apple ID に請求され、以降は期間終了の24時間以上前に自動更新をオフにしない限り、同じ期間・同じ料金で自動更新されます。解約は Apple ID の設定からいつでも行えます。「買い切り」は自動更新のない一度限りのお支払いで、購入後はずっとご利用いただけます。")
+        Text("コマフォト Pro（月額の自動更新サブスクリプション、または買い切り）。月額サブスクリプションは初回7日間無料でお試しいただけます（無料トライアルの対象となるのは初めてご利用の方のみです）。無料期間中に解約しない限り、無料期間の終了時に月額料金が Apple ID に請求され、以降は期間終了の24時間以上前に自動更新をオフにしない限り、同じ料金で自動更新されます。解約は Apple ID の設定からいつでも行えます。「買い切り」は自動更新のない一度限りのお支払いで、購入後はずっとご利用いただけます。")
             .font(.caption2)
             .foregroundStyle(Color.appTextSecondary)
             .multilineTextAlignment(.center)
