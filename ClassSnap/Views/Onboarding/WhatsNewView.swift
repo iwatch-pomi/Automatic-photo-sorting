@@ -29,6 +29,9 @@ struct WhatsNewView: View {
             Item(icon: "square.and.arrow.up",
                  title: "時間割をきれいな画像に",
                  body: "時間割タブ右上の共有ボタンから、InstagramのストーリーやLINEに送れる画像を作れます。教室を載せるかどうかも選べます。"),
+            Item(icon: "photo.on.rectangle.angled",
+                 title: "共有した写真に授業名が付きます",
+                 body: "友だちに板書を送ると、写真の下に授業名と日付、コマフォトの名前が入ります。設定からいつでも外せます。"),
         ]
     )
 

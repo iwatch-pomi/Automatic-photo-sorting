@@ -202,7 +202,8 @@ struct PhotoGridView: View {
             PhotoDetailView(photos: displayAssets, initialPhoto: photo,
                             firstClassDate: session.schedule.firstClassDate,
                             daysOfWeek: session.schedule.daysOfWeek,
-                            makeupDates: makeupDates)
+                            makeupDates: makeupDates,
+                            subjectName: session.schedule.subjectName)
         }
         .sheet(isPresented: Binding(
             get: { shareItems != nil },
@@ -227,12 +228,12 @@ struct PhotoGridView: View {
         let title = "\(session.schedule.subjectName) \(session.displayTitle)"
         // PDF は枚数制限なし（SessionListView と同仕様）
         guard let data = await PDFExporter.export(photos: displayAssets, title: title) else { return }
-        shareItems = [data]
+        shareItems = [PhotoShareService.pdfShareItem(data: data, title: title)]
     }
 
     private func exportImages(photos: [AlbumPhoto]) async -> [Any] {
-        let images = await PhotoShareService.loadImages(photos: photos)
-        let text = "「\(session.schedule.subjectName) \(session.displayTitle)」の板書 \(images.count)枚をコマフォトで共有 📸"
-        return [text] + images
+        let title = "\(session.schedule.subjectName) \(session.displayTitle)"
+        let images = await PhotoShareService.loadImages(items: photos.map { ($0, title) })
+        return [PhotoShareService.message(title: "「\(title)」", count: images.count)] + images
     }
 }

@@ -8,6 +8,7 @@ struct PhotoDetailView: View {
     var firstClassDate: Date?
     var daysOfWeek: [Int] = []
     var makeupDates: [Date] = []
+    var subjectName: String = ""
 
     @Environment(\.dismiss) private var dismiss
     @State private var currentIndex: Int = 0
@@ -86,8 +87,14 @@ struct PhotoDetailView: View {
         isExporting = true
         defer { isExporting = false }
 
-        if let image = await photos[currentIndex].loadFullImage() {
-            shareItems = [image]
+        let photo = photos[currentIndex]
+        var title = subjectName
+        if let firstClassDate,
+           let number = photo.sessionNumber(firstClassDate: firstClassDate, daysOfWeek: daysOfWeek,
+                                            makeupDates: makeupDates) {
+            title += " 第\(number)回"
         }
+        let images = await PhotoShareService.loadImages(items: [(photo, title)])
+        if !images.isEmpty { shareItems = images }
     }
 }
