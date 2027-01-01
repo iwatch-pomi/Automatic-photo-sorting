@@ -75,9 +75,22 @@ struct ProfileView: View {
         return version.map { "v\($0)" } ?? "—"
     }
 
+    private var shareCaptionSection: some View {
+        Section {
+            Toggle("共有するときに授業名とアプリ名を付ける", isOn: $settings.addsShareCaption)
+            .tint(Color.appGreen)
+            .foregroundStyle(Color.appTextPrimary)
+        } footer: {
+            Text("写真の下とPDFに、授業名・日付とコマフォトの紹介を添えます。板書には重ならず、元の写真も変わりません。")
+                .font(.caption)
+                .foregroundStyle(Color.appTextSecondary)
+        }
+        .listRowBackground(Color.appCard)
+    }
+
     private var supportSection: some View {
         Section("応援する") {
-            ShareLink(item: AppLinks.store,
+            ShareLink(item: AppLinks.share,
                       message: Text("板書の写真を、授業ごとに自動で整理してくれる時間割アプリ「コマフォト」")) {
                 supportRow("友だちに教える", icon: "person.2.fill")
             }
@@ -411,6 +424,8 @@ struct ProfileView: View {
                         }
                     }
                     .listRowBackground(Color.appCard)
+
+                    shareCaptionSection
 
                     supportSection
 

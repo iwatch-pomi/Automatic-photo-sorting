@@ -1,12 +1,5 @@
 import SwiftUI
 import UIKit
-import CoreImage.CIFilterBuiltins
-
-/// App Store のページへのリンク。
-enum AppLinks {
-    static let store = URL(string: "https://apps.apple.com/jp/app/id6779217541")!
-    static let writeReview = URL(string: "https://apps.apple.com/jp/app/id6779217541?action=write-review")!
-}
 
 /// シェア画像を描くためのデータ。画面側の状態に依存しないよう、表示に必要な値だけを持つ。
 struct TimetableShareData: Identifiable {
@@ -190,11 +183,11 @@ struct TimetableShareCard: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
-            if let qr = Self.qrCode {
+            if let qr = AppLinks.shareQRCode {
                 Image(uiImage: qr)
                     .interpolation(.none)
                     .resizable()
-                    .frame(width: 52, height: 52)
+                    .frame(width: 64, height: 64)
                     .padding(5)
                     .background(Color.white)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -208,14 +201,4 @@ struct TimetableShareCard: View {
             .foregroundStyle(Color.appOnAccent)
         }
     }
-
-    /// App Store ページの QR コード。
-    private static let qrCode: UIImage? = {
-        let filter = CIFilter.qrCodeGenerator()
-        filter.message = Data(AppLinks.store.absoluteString.utf8)
-        filter.correctionLevel = "M"
-        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)),
-              let cgImage = CIContext().createCGImage(output, from: output.extent) else { return nil }
-        return UIImage(cgImage: cgImage)
-    }()
 }

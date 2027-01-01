@@ -348,8 +348,12 @@ struct SessionListView: View {
 
     private func sessionTitlesText() -> String {
         selectedSessions
-            .map { titleStore.title(primaryKey: $0.titleKey, legacyKey: $0.id) ?? $0.displayTitle }
+            .map { sessionTitle($0) }
             .joined(separator: "・")
+    }
+
+    private func sessionTitle(_ session: SessionAlbum) -> String {
+        titleStore.title(primaryKey: session.titleKey, legacyKey: session.id) ?? session.displayTitle
     }
 
     private func shareImages() async {
@@ -357,10 +361,17 @@ struct SessionListView: View {
         defer { isExporting = false }
         // selectedAssets は撮影日昇順のため、「最新N枚」は suffix で取る
         let photos = Array(selectedAssets.suffix(maxShareCount))
-        let images = await PhotoShareService.loadImages(photos: photos)
+        // 写真ごとに、その写真が属する授業回の名前を添える
+        var titles: [String: String] = [:]
+        for session in selectedSessions {
+            let title = "\(album.schedule.subjectName) \(sessionTitle(session))"
+            for photo in session.assets { titles[photo.id] = title }
+        }
+        let images = await PhotoShareService.loadImages(
+            items: photos.map { ($0, titles[$0.id] ?? album.schedule.subjectName) })
         guard !images.isEmpty else { return }
-        let text = "「\(album.schedule.subjectName)」\(sessionTitlesText()) の板書 \(images.count)枚をコマフォトで共有 📸"
-        shareItems = [text] + images
+        let title = "「\(album.schedule.subjectName)」\(sessionTitlesText())"
+        shareItems = [PhotoShareService.message(title: title, count: images.count)] + images
     }
 
     private func sharePDF() async {
@@ -368,7 +379,7 @@ struct SessionListView: View {
         defer { isExporting = false }
         let title = "\(album.schedule.subjectName) \(sessionTitlesText())"
         guard let data = await PDFExporter.export(photos: selectedAssets, title: title) else { return }
-        shareItems = [data]
+        shareItems = [PhotoShareService.pdfShareItem(data: data, title: title)]
     }
 }
 

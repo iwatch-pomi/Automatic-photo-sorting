@@ -43,6 +43,11 @@ final class AppSettings {
         didSet { UserDefaults.standard.set(reviewRequested, forKey: "reviewRequested") }
     }
 
+    /// 共有する写真・PDF に、授業名とアプリの紹介を添えるか。
+    var addsShareCaption: Bool {
+        didSet { UserDefaults.standard.set(addsShareCaption, forKey: "addsShareCaption") }
+    }
+
     /// 初回起動からの経過日数。
     var daysSinceInstall: Double {
         (Date().timeIntervalSince1970 - installDate) / 86_400
@@ -101,6 +106,7 @@ final class AppSettings {
             "bufferMinutes": 10,
             "lunchBreakStartSeconds": 12 * 3600,  // 12:00
             "lunchBreakEndSeconds": 13 * 3600,    // 13:00
+            "addsShareCaption": true,
         ])
 
         bufferMinutes = defaults.integer(forKey: "bufferMinutes")
@@ -111,6 +117,7 @@ final class AppSettings {
         launchCount = defaults.integer(forKey: "launchCount")
         adFreePromptSeen = defaults.bool(forKey: "adFreePromptSeen")
         reviewRequested = defaults.bool(forKey: "reviewRequested")
+        addsShareCaption = defaults.bool(forKey: "addsShareCaption")
         adTestModeEnabled = defaults.bool(forKey: "adTestModeEnabled")
         rewardAdFreeUntil = defaults.double(forKey: "rewardAdFreeUntil")
 
