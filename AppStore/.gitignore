@@ -1,0 +1,7 @@
+node_modules/
+photos/
+out/
+*.html
+*.png
+package*.json
+px/
