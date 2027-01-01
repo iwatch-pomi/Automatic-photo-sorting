@@ -75,6 +75,29 @@ struct ProfileView: View {
         return version.map { "v\($0)" } ?? "—"
     }
 
+    private var supportSection: some View {
+        Section("応援する") {
+            ShareLink(item: AppLinks.store,
+                      message: Text("板書の写真を、授業ごとに自動で整理してくれる時間割アプリ「コマフォト」")) {
+                supportRow("友だちに教える", icon: "person.2.fill")
+            }
+            Link(destination: AppLinks.writeReview) {
+                supportRow("App Storeでレビューを書く", icon: "star.fill")
+            }
+        }
+        .listRowBackground(Color.appCard)
+    }
+
+    private func supportRow(_ title: String, icon: String) -> some View {
+        HStack {
+            Image(systemName: icon)
+                .foregroundStyle(Color.appGreen)
+                .frame(width: 24)
+            Text(title)
+                .foregroundStyle(Color.appTextPrimary)
+        }
+    }
+
     private var lunchBreakStartBinding: Binding<Date> {
         Binding(
             get: { Calendar.current.date(secondsFromMidnight: settings.lunchBreakStartSeconds) },
@@ -388,6 +411,8 @@ struct ProfileView: View {
                         }
                     }
                     .listRowBackground(Color.appCard)
+
+                    supportSection
 
                     Section {
                         HStack {

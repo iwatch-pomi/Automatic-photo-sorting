@@ -6,7 +6,7 @@ import SwiftUI
 /// （AppSettings.whatsNewSeenID と一致しない場合のみ表示される）。
 struct WhatsNewView: View {
     /// このお知らせの識別子。値を変えると全ユーザーに再度1回表示される。
-    static let currentID = "whatsnew_saturday_v4"
+    static let currentID = "whatsnew_share_v5"
 
     let onClose: () -> Void
 
@@ -24,19 +24,27 @@ struct WhatsNewView: View {
 
     /// 最新のアップデート（今回の目玉）
     private let latest = Release(
-        heading: "土曜日の授業に対応しました",
+        heading: "時間割を画像でシェアできます",
         items: [
-            Item(icon: "calendar.badge.plus",
-                 title: "土曜日の授業を登録できます",
-                 body: "授業の追加画面で「土」を選べるようになりました。時間割とウィジェットには、土曜の授業があるときだけ土曜の列が表示されます。"),
-            Item(icon: "hand.thumbsup.fill",
-                 title: "広告を大きく減らしました",
-                 body: "画面いっぱいに出る広告をなくし、バナー広告は時間割タブだけになりました。アルバムの写真がすぐに見られます。"),
+            Item(icon: "square.and.arrow.up",
+                 title: "時間割をきれいな画像に",
+                 body: "時間割タブ右上の共有ボタンから、InstagramのストーリーやLINEに送れる画像を作れます。教室を載せるかどうかも選べます。"),
         ]
     )
 
     /// これまでのアップデート（新しい順）
     private let past: [Release] = [
+        Release(
+            heading: "土曜日の授業に対応しました",
+            items: [
+                Item(icon: "calendar.badge.plus",
+                     title: "土曜日の授業を登録できます",
+                     body: "授業の追加画面で「土」を選べるようになりました。時間割とウィジェットには、土曜の授業があるときだけ土曜の列が表示されます。"),
+                Item(icon: "hand.thumbsup.fill",
+                     title: "広告を大きく減らしました",
+                     body: "画面いっぱいに出る広告をなくし、バナー広告は時間割タブだけになりました。アルバムの写真がすぐに見られます。"),
+            ]
+        ),
         Release(
             heading: "メインカラーを水色に一新しました",
             items: [

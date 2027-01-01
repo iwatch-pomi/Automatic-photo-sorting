@@ -6,6 +6,7 @@ struct TimetableView: View {
     @State private var showSettings = false
     @State private var editingSchedule: ClassSchedule?
     @State private var prefillSlot: PrefillSlot?
+    @State private var shareData: TimetableShareData?
 
     /// 時間割の空きセルをタップしたときに「授業を追加」へ渡す初期値。
     struct PrefillSlot: Identifiable {
@@ -130,6 +131,15 @@ struct TimetableView: View {
                         .font(.headline)
                         .foregroundStyle(Color.appTextPrimary)
                 }
+                if !allSchedules.isEmpty {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button { shareData = makeShareData() } label: {
+                            Image(systemName: "square.and.arrow.up")
+                                .foregroundStyle(Color.appTextPrimary)
+                        }
+                        .accessibilityLabel("時間割をシェア")
+                    }
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button { showAddClass = true } label: {
                         Image(systemName: "plus")
@@ -147,6 +157,7 @@ struct TimetableView: View {
                              prefillEndSeconds: slot.endSeconds)
             }
             .sheet(isPresented: $showSettings) { ProfileView(stores: stores) }
+            .sheet(item: $shareData) { TimetableShareView(data: $0) }
         }
     }
 
@@ -256,9 +267,30 @@ struct TimetableView: View {
     private struct GridCard: Identifiable {
         let id: String
         let schedule: ClassSchedule
+        let day: Int
+        let firstRow: Int
+        let rowCount: Int
         let x: CGFloat
         let y: CGFloat
         let height: CGFloat
+    }
+
+    /// 表示中の学期の時間割を、シェア画像用のデータにする。
+    private func makeShareData() -> TimetableShareData {
+        let termName = stores.term.terms.first { $0.id == stores.term.selectedTermID }?.name
+        return TimetableShareData(
+            title: termName.map { "\($0)の時間割" } ?? "私の時間割",
+            days: Array(dayColumns),
+            rows: periodRows.enumerated().map { index, row in
+                .init(id: index, label: row.label, start: row.startDisplay)
+            },
+            // 位置は行番号だけを使うため、列幅・行の高さは任意の値でよい
+            entries: gridCards(colWidth: 0, rowStride: 0).map { card in
+                .init(id: card.id, name: card.schedule.subjectName, room: card.schedule.room,
+                      color: colorFor(card.schedule), day: card.day,
+                      firstRow: card.firstRow, rowCount: card.rowCount)
+            }
+        )
     }
 
     private func gridCards(colWidth: CGFloat, rowStride: CGFloat) -> [GridCard] {
@@ -298,7 +330,8 @@ struct TimetableView: View {
                 let height = CGFloat(count) * periodRowHeight + CGFloat(count - 1) * rowDividerHeight
                 let x = periodColumnWidth + CGFloat(day - 1) * (colWidth + dividerWidth) + dividerWidth
                 result.append(GridCard(id: "\(sch.id.uuidString)_\(day)",
-                                       schedule: sch, x: x, y: y, height: height))
+                                       schedule: sch, day: day, firstRow: first, rowCount: count,
+                                       x: x, y: y, height: height))
             }
         }
         return result
