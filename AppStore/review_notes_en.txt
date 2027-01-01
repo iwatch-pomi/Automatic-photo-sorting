@@ -1,0 +1,32 @@
+Thank you for reviewing our app. No sign-in or demo account is required.
+
+ABOUT THE APP
+Koma Photo (コマフォト) is a timetable app for university students in Japan. It compares the time each photo was taken with the user's class timetable and groups photos of blackboards and slides into an album for each class. It uses only the capture date and time. It does not analyze image content. The interface is in Japanese only.
+
+HOW TO TEST THE MAIN FEATURE
+Albums stay empty until the library has a photo taken during a registered class, so please follow these steps:
+1. Launch the app. Tap "次へ" (Next), then "この設定で始める" (Start with these settings). The two setup steps on the second screen are optional.
+2. On the Home tab (ホーム), tap "+" at the top left.
+3. Enter any class name in "授業名". Under "曜日・時間" (Day & Time), select today's weekday and set a start time before now and an end time after now. Tap "保存" (Save).
+   Note: Classes can be set from Monday to Saturday only. If today is Sunday where you are, please choose the weekday and time of a photo already in the library.
+4. Allow access to all photos when asked.
+5. Take a photo with the built-in Camera app. A screenshot also works.
+6. Return to the app, open the Albums tab (アルバム) and tap the refresh button at the top right. The photo appears in the album for that class.
+
+To remove a photo from an album, open the class and a session, tap the checkmark icon, select photos, then tap "アルバムから除外" (Exclude from album). This does not delete the photo from the Photos app.
+
+APP TRACKING TRANSPARENCY
+The app uses Google AdMob. The tracking permission request appears in either of these cases, and only until the user has responded once:
+- When the user taps "動画を見て1時間広告を消す" (Watch a video to hide ads for 1 hour) in the Settings tab (設定). This is the quickest way to see it.
+- When the app is opened more than 24 hours after installation, once ads are being shown.
+All features work even if permission is denied. No ads are shown during the first 24 hours after installation, except the video ad the user chooses to watch.
+
+IN-APP PURCHASES
+All features are free. "コマフォト Pro" only removes ads. It is offered as a monthly auto-renewable subscription and as a one-time purchase.
+- Location: Settings tab (設定) > "広告を非表示にする" (Remove ads)
+- The same screen has "購入を復元する" (Restore Purchases) and links to the Terms of Use and Privacy Policy.
+
+PHOTO PRIVACY
+Photos are sorted on the device. The app does not upload them to our servers or to advertising providers. Photos leave the app only if the user chooses to share them.
+
+Thank you for your time.
