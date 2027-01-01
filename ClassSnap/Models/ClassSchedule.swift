@@ -7,7 +7,7 @@ final class ClassSchedule: Identifiable {
     var subjectName: String
     var professor: String
     var room: String
-    // 1=月曜〜5=金曜（複数曜日対応）
+    // 1=月曜〜6=土曜（複数曜日対応）
     var daysOfWeek: [Int]
     // 各曜日の開始・終了秒数（daysOfWeek と同じインデックスで対応）
     var startTimesSeconds: [Int]

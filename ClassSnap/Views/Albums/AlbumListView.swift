@@ -1,9 +1,11 @@
 import SwiftUI
+import StoreKit
 import Photos
 
 struct AlbumListView: View {
     let stores: AppStores
 
+    @Environment(\.requestReview) private var requestReview
     @State private var selectedTermID: UUID?
     @State private var albumVM = AlbumViewModel()
     @State private var didInitTerm = false
@@ -21,6 +23,15 @@ struct AlbumListView: View {
                                      terms: stores.term.terms,
                                      makeupsBySchedule: stores.makeup.makeupsBySchedule)
         }
+    }
+
+    /// 3日以上使い、写真が10枚以上整理された人にだけ、一度だけレビューをお願いする。
+    private func requestReviewIfHelpful() {
+        let settings = AppSettings.shared
+        guard !albumVM.isLoading, !settings.reviewRequested, settings.daysSinceInstall >= 3,
+              albumVM.albums.reduce(0, { $0 + $1.activeCount }) >= 10 else { return }
+        settings.reviewRequested = true
+        requestReview()
     }
 
     var body: some View {
@@ -100,6 +111,7 @@ struct AlbumListView: View {
                 reloadAlbums()
             }
             .onChange(of: selectedTermID) { reloadAlbums() }
+            .onChange(of: albumVM.isLoading) { requestReviewIfHelpful() }
             .onChange(of: PhotoInclusionStore.shared.version) { reloadAlbums() }
             .onChange(of: SavedPhotoStore.shared.version) { reloadAlbums() }
             .alert("アクセス権が必要です", isPresented: Binding(

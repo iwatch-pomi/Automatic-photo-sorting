@@ -6,7 +6,7 @@ import SwiftUI
 /// （AppSettings.whatsNewSeenID と一致しない場合のみ表示される）。
 struct WhatsNewView: View {
     /// このお知らせの識別子。値を変えると全ユーザーに再度1回表示される。
-    static let currentID = "whatsnew_skyblue_v3"
+    static let currentID = "whatsnew_saturday_v4"
 
     let onClose: () -> Void
 
@@ -24,19 +24,30 @@ struct WhatsNewView: View {
 
     /// 最新のアップデート（今回の目玉）
     private let latest = Release(
-        heading: "メインカラーを水色に一新しました",
+        heading: "土曜日の授業に対応しました",
         items: [
-            Item(icon: "drop.fill",
-                 title: "アプリのメインカラーを水色に変更",
-                 body: "コマフォトの新しいイメージカラーとして水色を採用しました。アプリのアイコンも水色に新しくなりました。"),
-            Item(icon: "paintbrush.fill",
-                 title: "色・背景はいつでも変えられます",
-                 body: "設定の「テーマ」「アプリのアイコン」から、お好みの色や背景（白／ベージュ）に変更できます。これまでの緑もお選びいただけます。"),
+            Item(icon: "calendar.badge.plus",
+                 title: "土曜日の授業を登録できます",
+                 body: "授業の追加画面で「土」を選べるようになりました。時間割とウィジェットには、土曜の授業があるときだけ土曜の列が表示されます。"),
+            Item(icon: "hand.thumbsup.fill",
+                 title: "広告を大きく減らしました",
+                 body: "画面いっぱいに出る広告をなくし、バナー広告は時間割タブだけになりました。アルバムの写真がすぐに見られます。"),
         ]
     )
 
     /// これまでのアップデート（新しい順）
     private let past: [Release] = [
+        Release(
+            heading: "メインカラーを水色に一新しました",
+            items: [
+                Item(icon: "drop.fill",
+                     title: "アプリのメインカラーを水色に変更",
+                     body: "コマフォトの新しいイメージカラーとして水色を採用しました。アプリのアイコンも水色に新しくなりました。"),
+                Item(icon: "paintbrush.fill",
+                     title: "色・背景はいつでも変えられます",
+                     body: "設定の「テーマ」「アプリのアイコン」から、お好みの色や背景（白／ベージュ）に変更できます。これまでの緑もお選びいただけます。"),
+            ]
+        ),
         Release(
             heading: "テーマカラーを選べるようになりました",
             items: [

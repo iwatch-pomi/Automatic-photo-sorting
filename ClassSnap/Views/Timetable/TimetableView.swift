@@ -70,6 +70,11 @@ struct TimetableView: View {
         return palette[idx % palette.count]
     }
 
+    /// 表示する曜日の列（土曜は授業があるときだけ）。
+    private var dayColumns: ClosedRange<Int> {
+        ClassDays.columns(for: allSchedules.flatMap(\.daysOfWeek))
+    }
+
     private var todayAppDay: Int {
         Calendar(identifier: .gregorian).component(.weekday, from: Date()) - 1
     }
@@ -174,7 +179,7 @@ struct TimetableView: View {
     private var dayHeader: some View {
         HStack(spacing: 0) {
             Color.clear.frame(width: periodColumnWidth)
-            ForEach(1...5, id: \.self) { day in
+            ForEach(dayColumns, id: \.self) { day in
                 Text(WeekdayHelper.shortName(for: day))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(day == todayAppDay ? Color.appGreen : Color.appTextSecondary)
@@ -193,7 +198,7 @@ struct TimetableView: View {
 
     private var periodGrid: some View {
         GeometryReader { geo in
-            let colWidth = (geo.size.width - periodColumnWidth - dividerWidth * 5) / 5
+            let colWidth = (geo.size.width - periodColumnWidth - dividerWidth * CGFloat(dayColumns.count)) / CGFloat(dayColumns.count)
             let rowStride = periodRowHeight + rowDividerHeight
             ScrollView(.vertical, showsIndicators: false) {
                 ZStack(alignment: .topLeading) {
@@ -203,7 +208,7 @@ struct TimetableView: View {
                             HStack(spacing: 0) {
                                 periodLabelView(row)
                                     .frame(width: periodColumnWidth, height: periodRowHeight)
-                                ForEach(1...5, id: \.self) { day in
+                                ForEach(dayColumns, id: \.self) { day in
                                     Rectangle()
                                         .fill(Color.appTextSecondary.opacity(0.15))
                                         .frame(width: dividerWidth, height: periodRowHeight)
@@ -261,7 +266,7 @@ struct TimetableView: View {
         let hasPeriods = ClassPeriodStore.shared.hasPeriods
         var result: [GridCard] = []
         for sch in allSchedules {
-            for day in sch.daysOfWeek where (1...5).contains(day) {
+            for day in sch.daysOfWeek where dayColumns.contains(day) {
                 let s = sch.startTime(for: day)
                 let e = sch.endTime(for: day)
                 let spannedIndices = rows.indices.filter { i in

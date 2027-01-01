@@ -45,11 +45,24 @@ final class PhotoMatcherTests: XCTestCase {
         XCTAssertFalse(matches(date, schedule))
     }
 
-    // 土日はマッチしない
-    func testWeekendDoesNotMatch() throws {
-        let schedule = makeSchedule(dayOfWeek: 6, startH: 9, startM: 0, endH: 10, endM: 30) // dayOfWeek=6 は無効
+    // 土曜の授業はマッチする
+    func testSaturdayMatches() throws {
+        let schedule = makeSchedule(dayOfWeek: 6, startH: 9, startM: 0, endH: 10, endM: 30)
         let date = try makeDate(weekdayISO: 6, hour: 9, minute: 30) // 土曜
+        XCTAssertTrue(matches(date, schedule))
+    }
+
+    // 日曜は対象外（appDay=0）
+    func testSundayDoesNotMatch() throws {
+        let schedule = makeSchedule(dayOfWeek: 0, startH: 9, startM: 0, endH: 10, endM: 30)
+        let date = try makeDate(weekdayISO: 7, hour: 9, minute: 30) // 日曜
         XCTAssertFalse(matches(date, schedule))
+    }
+
+    // 土曜の列は、土曜の授業があるときだけ表示する
+    func testSaturdayColumnAppearsOnlyWhenNeeded() {
+        XCTAssertEqual(ClassDays.columns(for: [1, 3, 5]), 1...5)
+        XCTAssertEqual(ClassDays.columns(for: [1, 6]), 1...6)
     }
 
     // 終了23:55の授業＋10分バッファで、翌日0:03の写真もマッチする（深夜0時跨ぎ）

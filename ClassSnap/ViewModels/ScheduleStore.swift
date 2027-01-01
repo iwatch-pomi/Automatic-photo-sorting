@@ -53,7 +53,7 @@ final class ScheduleStore {
                 if let ci = s.colorIndex, (0..<WidgetPalette.colorCount).contains(ci) { return ci }
                 return index % WidgetPalette.colorCount
             }()
-            for day in s.daysOfWeek where (1...5).contains(day) {
+            for day in s.daysOfWeek where ClassDays.all.contains(day) {
                 entries.append(ClassEntry(
                     appDay: day,
                     startSeconds: s.startTime(for: day),
@@ -73,12 +73,12 @@ final class ScheduleStore {
             }
         } else {
             let uniqueStarts = Set(list.flatMap { s in
-                s.daysOfWeek.filter { (1...5).contains($0) }.map { s.startTime(for: $0) }
+                s.daysOfWeek.filter { ClassDays.all.contains($0) }.map { s.startTime(for: $0) }
             }).sorted()
             periods = uniqueStarts.enumerated().map { (idx, startSec) in
                 let endSec = list.flatMap { s in
                     s.daysOfWeek.compactMap { d -> Int? in
-                        guard (1...5).contains(d), s.startTime(for: d) == startSec else { return nil }
+                        guard ClassDays.all.contains(d), s.startTime(for: d) == startSec else { return nil }
                         return s.endTime(for: d)
                     }
                 }.max() ?? (startSec + 5400)
@@ -252,7 +252,7 @@ final class ScheduleStore {
         let cal = Calendar(identifier: .gregorian)
         let weekday = cal.component(.weekday, from: now)
         let appDay = weekday - 1
-        guard appDay >= 1 && appDay <= 5 else { return [] }
+        guard ClassDays.all.contains(appDay) else { return [] }
         return schedulesActive(on: now)
             .filter { $0.daysOfWeek.contains(appDay) }
             .sorted { $0.startTime(for: appDay) < $1.startTime(for: appDay) }

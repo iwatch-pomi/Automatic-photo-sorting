@@ -130,10 +130,10 @@ struct ProfileView: View {
                             Button {
                                 guard !rewardLoading else { return }
                                 rewardLoading = true
-                                AdManager.shared.showRewardedForAdFree(
-                                    onReward: { rewardLoading = false },
-                                    onUnavailable: { rewardLoading = false; showRewardUnavailable = true }
-                                )
+                                AdManager.shared.showRewardedForAdFree { result in
+                                    rewardLoading = false
+                                    showRewardUnavailable = result == .unavailable
+                                }
                             } label: {
                                 HStack(spacing: 12) {
                                     if rewardLoading {
@@ -436,7 +436,8 @@ struct ProfileView: View {
                                 }
                             }
                             Button {
-                                AdManager.shared.showTestRewarded()
+                                // デベロッパーモード中はテスト広告が使われる（本番と同じ処理を通す）
+                                AdManager.shared.showRewardedForAdFree { _ in }
                             } label: {
                                 HStack {
                                     Image(systemName: "play.rectangle.on.rectangle.fill")

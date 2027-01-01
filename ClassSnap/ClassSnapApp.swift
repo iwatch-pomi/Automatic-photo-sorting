@@ -60,8 +60,10 @@ struct ClassSnapApp: App {
             // フォアグラウンド復帰時に購読状態を再検証し、期限切れ・解約を即座に反映する
             if newPhase == .active {
                 Task { await EntitlementManager.shared.refreshCustomerInfo() }
-                // 起動直後の忙しいタイミングを避け、フォアグラウンド後に ATT 許可を要求する
-                AdManager.shared.requestTrackingAuthorizationIfNeeded()
+                // 広告を出す段階（初期設定が済み、インストール後の猶予も過ぎた後）で初めて ATT 許可を求める
+                if AppSettings.shared.hasCompletedOnboarding, AdManager.adsVisible {
+                    Task { await AdManager.shared.requestTrackingAuthorizationIfNeeded() }
+                }
                 // 日付変更などに追従してホーム画面ウィジェットを最新化する
                 stores.schedule.publishWidgetSnapshot()
             }
