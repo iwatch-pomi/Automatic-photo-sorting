@@ -7,7 +7,7 @@ struct TimetableEntry: TimelineEntry {
     let termName: String?
     /// その日の授業（開始時刻昇順）。
     let todayClasses: [ClassEntry]
-    /// 月〜金すべての授業（大サイズの週間表示用。曜日ごとに開始時刻昇順で引ける）。
+    /// 週のすべての授業（大サイズの週間表示用。曜日ごとに開始時刻昇順で引ける）。
     let weekClasses: [ClassEntry]
     /// 時限定義（大サイズのグリッド左列＝何時間目＋時刻）。
     let weekPeriods: [PeriodSnapshot]

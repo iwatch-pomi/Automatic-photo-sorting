@@ -35,7 +35,7 @@ struct ClassFormView: View {
     private var isEditing: Bool { schedule != nil }
 
     /// 新規追加時の事前入力（時間割の空きセルをタップしたときに使用）。
-    /// - prefillDay: 選択する曜日（1=月 ... 5=金）
+    /// - prefillDay: 選択する曜日（1=月 ... 6=土）
     /// - prefillPeriodID: コマ運用時に選択するコマID（なければ nil）
     /// - prefillStartSeconds / prefillEndSeconds: コマ未運用時に入れる開始・終了時刻（深夜0時からの秒数）
     init(stores: AppStores, schedule: ClassSchedule?,
@@ -318,10 +318,10 @@ struct ClassFormView: View {
                 Text("曜日（複数選択可）")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                HStack(spacing: 8) {
-                    ForEach(1...5, id: \.self) { day in
+                HStack(spacing: 6) {
+                    ForEach(ClassDays.all, id: \.self) { day in
                         let isSelected = selectedDays.contains(day)
-                        Button(WeekdayHelper.shortName(for: day)) {
+                        Button {
                             if isSelected {
                                 if selectedDays.count > 1 { selectedDays.remove(day) }
                             } else {
@@ -331,6 +331,9 @@ struct ClassFormView: View {
                                     perDayEndTimes[day] = uniformEndTime
                                 }
                             }
+                        } label: {
+                            Text(WeekdayHelper.shortName(for: day))
+                                .foregroundStyle(isSelected ? Color.appOnAccent : Color.appTextPrimary)
                         }
                         .frame(maxWidth: .infinity)
                         .buttonStyle(.borderedProminent)

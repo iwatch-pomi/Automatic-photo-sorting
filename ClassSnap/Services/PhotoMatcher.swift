@@ -292,9 +292,9 @@ final class PhotoMatcher {
         }
 
         for classDay in candidateDays {
-            // Calendar.weekday: 1=日, 2=月, ..., 6=金, 7=土 / appDay: 1=月, ..., 5=金
+            // Calendar.weekday: 1=日, 2=月, ..., 6=金, 7=土 / appDay: 1=月, ..., 6=土
             let appDay = cal.component(.weekday, from: classDay) - 1
-            guard appDay >= 1 && appDay <= 5,
+            guard ClassDays.all.contains(appDay),
                   schedule.daysOfWeek.contains(appDay),
                   let startSec = schedule.startSecondsByDay[appDay],
                   let endSec = schedule.endSecondsByDay[appDay] else { continue }

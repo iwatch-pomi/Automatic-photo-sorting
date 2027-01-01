@@ -7,11 +7,11 @@ private func classColor(_ index: Int) -> Color {
     return ClassColorPalette.colors[index]
 }
 
-/// appDay(1=月〜5=金) の日本語曜日名（短縮）。WeekdayHelper は Photos 依存のためここに最小限を持つ。
+/// appDay(1=月〜6=土) の日本語曜日名（短縮）。WeekdayHelper は Photos 依存のためここに最小限を持つ。
 private func weekdayShort(_ appDay: Int) -> String {
     switch appDay {
     case 1: return "月"; case 2: return "火"; case 3: return "水"
-    case 4: return "木"; case 5: return "金"; default: return ""
+    case 4: return "木"; case 5: return "金"; case 6: return "土"; default: return ""
     }
 }
 
@@ -160,7 +160,7 @@ private struct MediumView: View {
     }
 }
 
-/// 大サイズ用：アプリの時間割と同じ「時限（何時間目）＋時刻」の左列＋月〜金カラムのグリッド。
+/// 大サイズ用：アプリの時間割と同じ「時限（何時間目）＋時刻」の左列＋曜日カラム（土曜は授業があるときだけ）のグリッド。
 /// コマをまたぐ授業は縦に結合したカードとして配置し、今日の列を淡く強調する。
 private struct TimetableGrid: View {
     let periods: [PeriodSnapshot]
@@ -170,6 +170,7 @@ private struct TimetableGrid: View {
     let currentClassID: String?
 
     private let periodColWidth: CGFloat = 32
+    private var dayColumns: ClosedRange<Int> { ClassDays.columns(for: classes.map(\.appDay)) }
 
     private struct GCard: Identifiable {
         let id: String
@@ -183,13 +184,13 @@ private struct TimetableGrid: View {
             let headerH: CGFloat = 16
             let count = max(rows.count, 1)
             let rowH = (geo.size.height - headerH) / CGFloat(count)
-            let colW = (geo.size.width - periodColWidth) / 5
+            let colW = (geo.size.width - periodColWidth) / CGFloat(dayColumns.count)
 
             ZStack(alignment: .topLeading) {
                 // 曜日ヘッダ
                 HStack(spacing: 0) {
                     Color.clear.frame(width: periodColWidth, height: headerH)
-                    ForEach(1...5, id: \.self) { day in
+                    ForEach(dayColumns, id: \.self) { day in
                         Text(weekdayShort(day))
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(day == todayAppDay ? Color.appGreen : Color.appTextSecondary)
@@ -207,7 +208,7 @@ private struct TimetableGrid: View {
                             Text(TimeFormat.hm(row.endSeconds)).font(.system(size: 7)).foregroundStyle(Color.appTextSecondary)
                         }
                         .frame(width: periodColWidth, height: rowH)
-                        ForEach(1...5, id: \.self) { day in
+                        ForEach(dayColumns, id: \.self) { day in
                             (day == todayAppDay ? Color.appGreen.opacity(0.05) : Color.clear)
                                 .frame(width: colW, height: rowH)
                                 .overlay(alignment: .leading) {
@@ -234,7 +235,7 @@ private struct TimetableGrid: View {
     private func cards(rows: [PeriodSnapshot], colW: CGFloat, rowH: CGFloat, headerH: CGFloat) -> [GCard] {
         guard !rows.isEmpty else { return [] }
         var result: [GCard] = []
-        for c in classes where (1...5).contains(c.appDay) {
+        for c in classes where dayColumns.contains(c.appDay) {
             let spanned = rows.indices.filter { rows[$0].startSeconds < c.endSeconds && rows[$0].endSeconds > c.startSeconds }
             let first: Int
             let last: Int

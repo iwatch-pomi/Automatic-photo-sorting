@@ -17,10 +17,15 @@ enum AdConfig {
     static let testInterstitialUnitID = "ca-app-pub-3940256099942544/4411468910"
     static let testRewardedUnitID = "ca-app-pub-3940256099942544/1712485313"
 
+    /// デベロッパーモード中は本番広告を出さない。開発者自身が本番広告を表示・タップすると、
+    /// 無効なトラフィックとみなされ AdMob の配信制限につながるため。
+    private static var useTestAds: Bool { AppSettings.shared.adTestModeEnabled }
+
     static var bannerUnitID: String {
         #if DEBUG
         return testBannerUnitID
         #else
+        if useTestAds { return testBannerUnitID }
         return infoPlistValue("GADBannerUnitID") ?? testBannerUnitID
         #endif
     }
@@ -29,6 +34,7 @@ enum AdConfig {
         #if DEBUG
         return testInterstitialUnitID
         #else
+        if useTestAds { return testInterstitialUnitID }
         return infoPlistValue("GADInterstitialUnitID") ?? testInterstitialUnitID
         #endif
     }
@@ -37,6 +43,7 @@ enum AdConfig {
         #if DEBUG
         return testRewardedUnitID
         #else
+        if useTestAds { return testRewardedUnitID }
         return infoPlistValue("GADRewardedUnitID") ?? testRewardedUnitID
         #endif
     }
@@ -61,8 +68,9 @@ final class AdManager {
     static let shared = AdManager()
 
     @ObservationIgnored private var interstitial: InterstitialAd?
-    @ObservationIgnored private var rewarded: RewardedAd?
-    @ObservationIgnored private var isLoadingRewarded = false
+    /// 読み込み中〜閉じるまでのリワード広告（SDK の delegate は弱参照なのでここで保持する）。
+    @ObservationIgnored private var rewardedSession: RewardedSession?
+    @ObservationIgnored private var isRewardedInProgress = false
     @ObservationIgnored private var interstitialTriggerCount = 0
     @ObservationIgnored private var lastInterstitialShownAt: Date?
     @ObservationIgnored private var didStart = false
@@ -70,6 +78,10 @@ final class AdManager {
     /// メモリ上のみ保持するため、アプリを閉じて（プロセス終了して）開き直すとリセットされ、
     /// バックグラウンド復帰だけでは再表示しない。
     @ObservationIgnored private var albumsInterstitialShownThisLaunch = false
+
+    /// 全画面広告を出すか。アルバムを開いた直後など一番の見せ場を隠してしまうため停止中。
+    /// true に戻すと、授業追加・アルバム表示のタイミングで再び表示される。
+    private static let interstitialsEnabled = false
 
     /// 頻度制御。過剰表示は審査・UX の両面でリスクなので保守的に設定する（必要に応じて調整）。
     /// 「N 回に 1 回」かつ「前回表示から minInterval 秒以上」の両方を満たしたときだけ表示。
@@ -103,18 +115,19 @@ final class AdManager {
         // AdMob の表示率（impression rate）を大きく下げるため、ここでは読み込まない。
     }
 
-    /// ATT（App Tracking Transparency）の許可を要求する。初回フォアグラウンド後に呼ぶ想定。
-    /// 拒否されても広告は非パーソナライズで表示するため、結果は問わない。
-    func requestTrackingAuthorizationIfNeeded() {
+    /// ATT（App Tracking Transparency）の許可を、広告を読み込む直前になって初めて要求する。
+    /// 起動直後に出すと、アプリの説明より先に許可を求めることになり新規ユーザーが離れるため。
+    /// 拒否されても広告は非パーソナライズで表示するので、結果は問わない。
+    func requestTrackingAuthorizationIfNeeded() async {
         guard ATTrackingManager.trackingAuthorizationStatus == .notDetermined else { return }
-        ATTrackingManager.requestTrackingAuthorization { _ in }
+        _ = await ATTrackingManager.requestTrackingAuthorization()
     }
 
     // MARK: - Interstitial
 
     /// 次回表示に備えてインタースティシャルを事前ロードしておく。
     func preloadInterstitial() {
-        guard Self.adsVisible else { return }
+        guard Self.interstitialsEnabled, Self.adsVisible else { return }
         guard interstitial == nil else { return }
         Task { [weak self] in
             let ad = try? await InterstitialAd.load(with: AdConfig.interstitialUnitID, request: Request())
@@ -124,7 +137,7 @@ final class AdManager {
 
     /// 自然な区切り（例：授業の追加完了）で呼ぶ。頻度制御を満たしたときだけ全画面広告を表示する。
     func maybeShowInterstitial() {
-        guard Self.adsVisible else { return }
+        guard Self.interstitialsEnabled, Self.adsVisible else { return }
         interstitialTriggerCount += 1
 
         let hitFrequency = interstitialTriggerCount % interstitialEveryNTriggers == 0
@@ -150,7 +163,7 @@ final class AdManager {
     /// 通常の頻度制御（120秒間隔）とは独立した「起動ごと1回」の枠。
     /// 広告が未ロードのときは表示せず、フラグも立てない（次回の移動で再挑戦）。
     func showAlbumsInterstitialOncePerLaunch() {
-        guard Self.adsVisible else { return }
+        guard Self.interstitialsEnabled, Self.adsVisible else { return }
         guard !albumsInterstitialShownThisLaunch else { return }
         guard let interstitial, let root = Self.rootViewController() else {
             preloadInterstitial()
@@ -168,59 +181,30 @@ final class AdManager {
     /// 視聴報酬で広告を非表示にする時間（時間単位）。
     static let rewardAdFreeHours: Double = 1
 
-    /// 次回表示に備えてリワード広告を事前ロードしておく。
-    /// すでに広告非表示（課金 or 報酬期間中）なら不要なのでロードしない。
-    func preloadRewarded() {
-        guard Self.adsVisible else { return }
-        guard rewarded == nil, !isLoadingRewarded else { return }
-        isLoadingRewarded = true
-        Task { [weak self] in
-            let ad = try? await RewardedAd.load(with: AdConfig.rewardedUnitID, request: Request())
-            self?.rewarded = ad
-            self?.isLoadingRewarded = false
-        }
-    }
-
-    /// リワード（動画）広告を表示し、最後まで視聴（報酬獲得）したら
+    /// リワード（動画）広告を読み込んで表示する。最後まで視聴したら
     /// `AppSettings.grantRewardAdFree` で一定時間 広告を非表示にする。
-    /// 未ロードのときはその場でロードしてから表示する。
-    /// - Parameters:
-    ///   - onReward: 報酬獲得（＝広告非表示が有効化）時に呼ばれる
-    ///   - onUnavailable: 広告を読み込めず表示できなかったときに呼ばれる
-    func showRewardedForAdFree(onReward: @escaping () -> Void = {},
-                               onUnavailable: @escaping () -> Void = {}) {
-        func present(_ ad: RewardedAd) {
-            guard let root = Self.rootViewController() else { onUnavailable(); return }
-            ad.present(from: root) { [weak self] in
-                AppSettings.shared.grantRewardAdFree(hours: Self.rewardAdFreeHours)
-                self?.rewarded = nil  // 次回は必要になったときにその場でロードする
-                onReward()
+    /// - Parameter completion: 広告が閉じられたとき、または表示できなかったときに必ず1回呼ばれる。
+    ///   途中で閉じた場合も呼ばれるので、呼び出し側は読み込み中表示をここで解除する。
+    func showRewardedForAdFree(completion: @escaping @MainActor (RewardedResult) -> Void) {
+        guard !isRewardedInProgress else { completion(.dismissed); return }
+        isRewardedInProgress = true
+        Task {
+            await requestTrackingAuthorizationIfNeeded()
+            let ad = try? await RewardedAd.load(with: AdConfig.rewardedUnitID, request: Request())
+            guard let ad, let root = Self.rootViewController() else {
+                isRewardedInProgress = false
+                completion(.unavailable)
+                return
             }
-        }
-
-        if let ad = rewarded {
-            present(ad)
-        } else {
-            // 未ロード：その場でロードして表示（少し待たせる可能性があるが確実に表示を試みる）
-            isLoadingRewarded = true
-            Task { [weak self] in
-                let ad = try? await RewardedAd.load(with: AdConfig.rewardedUnitID, request: Request())
-                self?.isLoadingRewarded = false
-                guard let ad else { onUnavailable(); return }
-                self?.rewarded = ad
-                present(ad)
+            let session = RewardedSession(ad: ad) { [weak self] result in
+                self?.rewardedSession = nil
+                self?.isRewardedInProgress = false
+                completion(result)
             }
-        }
-    }
-
-    /// デベロッパーモード用：リワード広告を即時にテスト表示する（確実に出る Google テストIDを使用）。
-    /// 視聴すると本番同様に報酬（広告非表示）が付与される。
-    func showTestRewarded() {
-        Task { [weak self] in
-            guard let ad = try? await RewardedAd.load(
-                with: AdConfig.testRewardedUnitID, request: Request()
-            ), let root = Self.rootViewController() else { return }
+            rewardedSession = session
+            ad.fullScreenContentDelegate = session
             ad.present(from: root) {
+                session.didEarnReward = true
                 AppSettings.shared.grantRewardAdFree(hours: Self.rewardAdFreeHours)
             }
         }
@@ -257,5 +241,37 @@ final class AdManager {
         var top = keyWindow?.rootViewController
         while let presented = top?.presentedViewController { top = presented }
         return top
+    }
+}
+
+/// リワード広告の結果。
+enum RewardedResult {
+    case rewarded     // 最後まで視聴して報酬を獲得した
+    case dismissed    // 途中で閉じた
+    case unavailable  // 読み込み・表示に失敗した
+}
+
+/// リワード広告1回分の表示を見届け、閉じられたら結果を返すデリゲート。
+private final class RewardedSession: NSObject, FullScreenContentDelegate {
+    var didEarnReward = false
+    private let rewardedAd: RewardedAd  // 表示中に解放されないよう保持
+    private let onFinish: @MainActor (RewardedResult) -> Void
+
+    init(ad: RewardedAd, onFinish: @escaping @MainActor (RewardedResult) -> Void) {
+        rewardedAd = ad
+        self.onFinish = onFinish
+    }
+
+    func adDidDismissFullScreenContent(_ ad: FullScreenPresentingAd) {
+        finish(didEarnReward ? .rewarded : .dismissed)
+    }
+
+    func ad(_ ad: FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: Error) {
+        finish(.unavailable)
+    }
+
+    private func finish(_ result: RewardedResult) {
+        let onFinish = onFinish
+        Task { @MainActor in onFinish(result) }
     }
 }

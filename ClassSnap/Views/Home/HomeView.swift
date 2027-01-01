@@ -54,7 +54,7 @@ struct HomeView: View {
                     }
                 }
                 ToolbarItem(placement: .principal) {
-                    Text("黒板フォト同期")
+                    Text("コマフォト")
                         .font(.headline)
                         .foregroundStyle(Color.appTextPrimary)
                 }
@@ -260,10 +260,7 @@ struct HomeView: View {
     // MARK: - Helpers
 
     private var todayDateString: String {
-        let fmt = DateFormatter()
-        fmt.dateFormat = "EEE, MMM d"
-        fmt.locale = Locale(identifier: "en_US")
-        return fmt.string(from: now)
+        AppDateFormatters.mdEJP.string(from: now)
     }
 }
 

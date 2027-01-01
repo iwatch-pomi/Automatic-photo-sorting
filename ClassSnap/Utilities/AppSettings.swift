@@ -38,6 +38,16 @@ final class AppSettings {
         didSet { UserDefaults.standard.set(adFreePromptSeen, forKey: "adFreePromptSeen") }
     }
 
+    // App Store のレビュー依頼を一度出したか。写真が実際に整理されたのを見た後に1回だけ出す。
+    var reviewRequested: Bool {
+        didSet { UserDefaults.standard.set(reviewRequested, forKey: "reviewRequested") }
+    }
+
+    /// 初回起動からの経過日数。
+    var daysSinceInstall: Double {
+        (Date().timeIntervalSince1970 - installDate) / 86_400
+    }
+
     // 隠しデベロッパーモード：ON のとき、課金（広告非表示）中でも広告を強制表示する。
     // 設定画面のバージョン番号を5回タップで切り替える（動作確認用）。
     var adTestModeEnabled: Bool {
@@ -100,6 +110,7 @@ final class AppSettings {
         whatsNewSeenID = defaults.string(forKey: "whatsNewSeenID") ?? ""
         launchCount = defaults.integer(forKey: "launchCount")
         adFreePromptSeen = defaults.bool(forKey: "adFreePromptSeen")
+        reviewRequested = defaults.bool(forKey: "reviewRequested")
         adTestModeEnabled = defaults.bool(forKey: "adTestModeEnabled")
         rewardAdFreeUntil = defaults.double(forKey: "rewardAdFreeUntil")
 

@@ -38,7 +38,6 @@ struct PaywallView: View {
     // 全機能は無料開放済み。課金の対価は「広告の非表示」なので、特典リストもそれに合わせる。
     private let features: [(String, String)] = [
         ("rectangle.slash",       "バナー広告を非表示"),
-        ("play.slash",            "全画面（インタースティシャル）広告を非表示"),
         ("checkmark.seal.fill",   "すべての機能はこれまで通り無料で利用可能"),
         ("sparkles",              "今後追加される新機能も広告なしで"),
         ("heart.fill",            "開発の継続を応援できます"),
@@ -293,10 +292,14 @@ struct PaywallView: View {
             Button {
                 guard !rewardLoading else { return }
                 rewardLoading = true
-                AdManager.shared.showRewardedForAdFree(
-                    onReward: { rewardLoading = false; dismiss() },
-                    onUnavailable: { rewardLoading = false; showRewardUnavailable = true }
-                )
+                AdManager.shared.showRewardedForAdFree { result in
+                    rewardLoading = false
+                    switch result {
+                    case .rewarded: dismiss()
+                    case .unavailable: showRewardUnavailable = true
+                    case .dismissed: break
+                    }
+                }
             } label: {
                 HStack(spacing: 8) {
                     if rewardLoading {

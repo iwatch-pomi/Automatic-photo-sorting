@@ -26,14 +26,6 @@ struct PhotoDetailView: View {
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .background(Color.black)
                 .ignoresSafeArea(edges: .top)
-
-                // 全画面写真の下にもバナー広告を表示（課金・インストール猶予・報酬中は非表示）
-                if AdManager.adsVisible {
-                    BannerAdView()
-                        .frame(height: BannerAdView.adaptiveSize.size.height)
-                        .frame(maxWidth: .infinity)
-                        .background(Color.appBackground)
-                }
             }
             .background(Color.black)
             .navigationBarTitleDisplayMode(.inline)

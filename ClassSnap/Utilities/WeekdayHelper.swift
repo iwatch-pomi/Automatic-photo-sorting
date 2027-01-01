@@ -2,7 +2,7 @@ import Foundation
 import Photos
 
 enum WeekdayHelper {
-    // appDayOfWeek: 1=月〜5=金
+    // appDayOfWeek: 1=月〜6=土
     static func name(for appDayOfWeek: Int) -> String {
         switch appDayOfWeek {
         case 1: return "月曜日"
@@ -10,6 +10,7 @@ enum WeekdayHelper {
         case 3: return "水曜日"
         case 4: return "木曜日"
         case 5: return "金曜日"
+        case 6: return "土曜日"
         default: return "不明"
         }
     }
@@ -21,6 +22,7 @@ enum WeekdayHelper {
         case 3: return "水"
         case 4: return "木"
         case 5: return "金"
+        case 6: return "土"
         default: return "?"
         }
     }

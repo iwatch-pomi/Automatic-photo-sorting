@@ -9,6 +9,16 @@ enum AppGroup {
     static let id = "group.com.iwatchsan.komaphoto"
 }
 
+/// 授業を登録できる曜日（appDay）。1=月 〜 6=土。日曜は対象外。
+enum ClassDays {
+    static let all = 1...6
+
+    /// 時間割グリッドに出す曜日の列。土曜は授業があるときだけ表示し、平日の列幅を保つ。
+    static func columns<S: Sequence>(for days: S) -> ClosedRange<Int> where S.Element == Int {
+        days.contains(6) ? 1...6 : 1...5
+    }
+}
+
 /// 授業セルのパレット色数。`ClassColorPalette.colors.count`（AppColors.swift）と必ず一致させる。
 /// 色の実体（SwiftUI Color）に依存させないため、色数だけをここ（Foundation側）に置く。
 enum WidgetPalette {
@@ -49,7 +59,7 @@ struct PeriodSnapshot: Codable, Identifiable {
 /// 1コマ分の授業（特定の曜日）。
 struct ClassEntry: Codable, Identifiable {
     var id: String { "\(appDay)-\(startSeconds)-\(subject)" }
-    /// 1=月 〜 5=金（アプリ内の appDay = weekday - 1 と同じ）。
+    /// 1=月 〜 6=土（アプリ内の appDay = weekday - 1 と同じ）。
     let appDay: Int
     let startSeconds: Int
     let endSeconds: Int

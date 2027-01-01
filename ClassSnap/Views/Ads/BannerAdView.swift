@@ -77,11 +77,6 @@ struct BannerAdView: UIViewRepresentable {
 /// `EntitlementManager` は `@Observable` なので、購入／復元で `isAdFree` が true になった瞬間に
 /// バナーが自動で消える。バナーはタブバーのすぐ上（＝各タブのコンテンツ最下部）に固定される。
 struct BannerAdContainer<Content: View>: View {
-    /// このバナーを表示（ロード）するか。表示中のタブだけ true にして、
-    /// 非表示タブにバナー広告が読み込まれたまま残る（＝取得したのに未表示）のを防ぐ。
-    /// これが AdMob の「表示率（impression rate）」低下の主因になるため、
-    /// 画面に出ているタブ1つだけでバナーを読み込む。
-    var isActive: Bool = true
     @ViewBuilder var content: Content
 
     @State private var showPaywall = false
@@ -91,7 +86,7 @@ struct BannerAdContainer<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             content
-            if isActive && AdManager.adsVisible {
+            if AdManager.adsVisible {
                 // バナーの上に2つの導線を並べる：
                 // ・左：動画を見て1時間だけ無料で広告を消す（リワード広告＝収益源）
                 // ・右：課金で恒久的に広告を消す（買い切り／サブスク）
@@ -99,10 +94,10 @@ struct BannerAdContainer<Content: View>: View {
                     Button {
                         guard !rewardLoading else { return }
                         rewardLoading = true
-                        AdManager.shared.showRewardedForAdFree(
-                            onReward: { rewardLoading = false },
-                            onUnavailable: { rewardLoading = false; showRewardUnavailable = true }
-                        )
+                        AdManager.shared.showRewardedForAdFree { result in
+                            rewardLoading = false
+                            showRewardUnavailable = result == .unavailable
+                        }
                     } label: {
                         HStack(spacing: 4) {
                             if rewardLoading {
@@ -137,6 +132,7 @@ struct BannerAdContainer<Content: View>: View {
                 .background(Color.appBackground)
 
                 BannerAdView()
+                    .id(AdConfig.bannerUnitID)  // デベロッパーモード切替で本番⇔テスト広告を入れ替える
                     .frame(height: BannerAdView.adaptiveSize.size.height)
                     .frame(maxWidth: .infinity)
                     .background(Color.appBackground)
@@ -153,8 +149,7 @@ struct BannerAdContainer<Content: View>: View {
 
 extension View {
     /// このビューの下端にバナー広告を敷く（課金済みなら何もしない）。
-    /// `isActive` が true のタブ（＝表示中のタブ）だけでバナーを読み込む。
-    func bannerAd(isActive: Bool = true) -> some View {
-        BannerAdContainer(isActive: isActive) { self }
+    func bannerAd() -> some View {
+        BannerAdContainer { self }
     }
 }
