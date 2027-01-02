@@ -32,6 +32,9 @@ struct WhatsNewView: View {
             Item(icon: "photo.on.rectangle.angled",
                  title: "共有した写真に授業名が付きます",
                  body: "友だちに板書を送ると、写真の下に授業名と日付、コマフォトの名前が入ります。設定からいつでも外せます。"),
+            Item(icon: "calendar",
+                 title: "曜日ごとにコマを選べます",
+                 body: "月曜は3コマ目、木曜は1コマ目のように、曜日でコマが違う授業もかんたんに登録できます。"),
         ]
     )
 
