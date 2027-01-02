@@ -7,7 +7,7 @@ HOW TO TEST THE MAIN FEATURE
 Albums stay empty until the library has a photo taken during a registered class, so please follow these steps:
 1. Launch the app. Tap "次へ" (Next), then "この設定で始める" (Start with these settings). The two setup steps on the second screen are optional.
 2. On the Home tab (ホーム), tap "+" at the top left.
-3. Enter any class name in "授業名". Under "曜日・時間" (Day & Time), select today's weekday and set a start time before now and an end time after now. Tap "保存" (Save).
+3. Enter any class name in "授業名". Under "曜日・時間" (Day & Time), select today's weekday. In the row for that weekday, set a start time before now and an end time after now. If numbered period buttons appear there, deselect the highlighted one first to show the time fields. Tap "保存" (Save).
    Note: Classes can be set from Monday to Saturday only. If today is Sunday where you are, please choose the weekday and time of a photo already in the library.
 4. Allow access to all photos when asked.
 5. Take a photo with the built-in Camera app. A screenshot also works.

@@ -12,12 +12,8 @@ struct ClassFormView: View {
     @State private var room: String
     @State private var selectedDays: Set<Int>
     @State private var selectedTermIDs: Set<UUID>
-    @State private var selectedPeriodIDs: Set<Int>
-    @State private var usePerDayTime: Bool
-    @State private var uniformStartTime: Date
-    @State private var uniformEndTime: Date
-    @State private var perDayStartTimes: [Int: Date]
-    @State private var perDayEndTimes: [Int: Date]
+    /// 曜日ごとのコマと時刻。選択を外した曜日の分も、選び直したときのために残しておく。
+    @State private var timings: [Int: DayTiming]
     @State private var setFirstClassDate: Bool
     @State private var firstClassDate: Date
     @State private var savePhotosEnabled: Bool
@@ -33,6 +29,43 @@ struct ClassFormView: View {
     private let wasSavingEnabled: Bool
 
     private var isEditing: Bool { schedule != nil }
+
+    /// ある曜日の授業時間。コマを選んでいるときは、start / end もそのコマに合わせてある。
+    private struct DayTiming {
+        var periodIDs: Set<Int> = []
+        var start: Date
+        var end: Date
+
+        init(periodIDs: Set<Int> = [], startSeconds: Int, endSeconds: Int) {
+            self.periodIDs = periodIDs
+            start = Calendar.current.date(secondsFromMidnight: startSeconds)
+            end = Calendar.current.date(secondsFromMidnight: endSeconds)
+        }
+
+        /// 保存済みの時刻から復元する。時間帯に収まるコマ（単一・連続）と一致すれば、コマの選択も戻す。
+        init(savedStart: Int, savedEnd: Int) {
+            let spanned = ClassPeriodStore.shared.periods.filter {
+                $0.startSeconds >= savedStart && $0.endSeconds <= savedEnd
+            }
+            let matches = spanned.map(\.startSeconds).min() == savedStart
+                && spanned.map(\.endSeconds).max() == savedEnd
+            self.init(periodIDs: matches ? Set(spanned.map(\.id)) : [],
+                      startSeconds: savedStart, endSeconds: savedEnd)
+        }
+
+        var isValid: Bool { start < end }
+
+        /// コマを選び直す。連続コマは、最も早い開始から最も遅い終了までとして扱う。
+        /// すべて外したときは、直前の時刻を残して手入力の初期値にする。
+        mutating func selectPeriods(_ ids: Set<Int>) {
+            periodIDs = ids
+            let selected = ClassPeriodStore.shared.periods.filter { ids.contains($0.id) }
+            guard let first = selected.map(\.startSeconds).min(),
+                  let last = selected.map(\.endSeconds).max() else { return }
+            start = Calendar.current.date(secondsFromMidnight: first)
+            end = Calendar.current.date(secondsFromMidnight: last)
+        }
+    }
 
     /// 新規追加時の事前入力（時間割の空きセルをタップしたときに使用）。
     /// - prefillDay: 選択する曜日（1=月 ... 6=土）
@@ -52,35 +85,12 @@ struct ClassFormView: View {
             _room = State(initialValue: schedule.room)
             _selectedDays = State(initialValue: Set(schedule.daysOfWeek))
             _selectedTermIDs = State(initialValue: Set(schedule.termIDs))
-            let isUniform = schedule.hasUniformTime
-            _usePerDayTime = State(initialValue: !isUniform)
-            let firstStart = schedule.startTimesSeconds.first ?? 32400
-            let firstEnd   = schedule.endTimesSeconds.first ?? 37800
-            _uniformStartTime = State(initialValue: cal.date(secondsFromMidnight: firstStart))
-            _uniformEndTime   = State(initialValue: cal.date(secondsFromMidnight: firstEnd))
-            // 保存済みの時間帯に収まるコマ群を復元（単一・連続コマ両対応）。一致しなければカスタム。
-            var matchedIDs: Set<Int> = []
-            if isUniform {
-                let spanned = ClassPeriodStore.shared.periods.filter {
-                    $0.startSeconds >= firstStart && $0.endSeconds <= firstEnd
-                }
-                if let mn = spanned.map(\.startSeconds).min(),
-                   let mx = spanned.map(\.endSeconds).max(),
-                   mn == firstStart, mx == firstEnd {
-                    matchedIDs = Set(spanned.map(\.id))
-                }
+            var saved: [Int: DayTiming] = [:]
+            for day in schedule.daysOfWeek {
+                saved[day] = DayTiming(savedStart: schedule.startTime(for: day),
+                                       savedEnd: schedule.endTime(for: day))
             }
-            _selectedPeriodIDs = State(initialValue: matchedIDs)
-            var starts: [Int: Date] = [:]
-            var ends: [Int: Date] = [:]
-            for (i, day) in schedule.daysOfWeek.enumerated() {
-                let s = i < schedule.startTimesSeconds.count ? schedule.startTimesSeconds[i] : firstStart
-                let e = i < schedule.endTimesSeconds.count   ? schedule.endTimesSeconds[i]   : firstEnd
-                starts[day] = cal.date(secondsFromMidnight: s)
-                ends[day]   = cal.date(secondsFromMidnight: e)
-            }
-            _perDayStartTimes = State(initialValue: starts)
-            _perDayEndTimes   = State(initialValue: ends)
+            _timings = State(initialValue: saved)
             _setFirstClassDate = State(initialValue: schedule.firstClassDate != nil)
             _firstClassDate = State(initialValue: schedule.firstClassDate ?? Date())
             _savePhotosEnabled = State(initialValue: schedule.savePhotosEnabled)
@@ -118,12 +128,9 @@ struct ClassFormView: View {
                 startSec = ps
                 endSec   = pe
             }
-            _selectedPeriodIDs = State(initialValue: periodIDs)
-            _usePerDayTime = State(initialValue: false)
-            _uniformStartTime = State(initialValue: cal.date(secondsFromMidnight: startSec))
-            _uniformEndTime   = State(initialValue: cal.date(secondsFromMidnight: endSec))
-            _perDayStartTimes = State(initialValue: [:])
-            _perDayEndTimes   = State(initialValue: [:])
+            _timings = State(initialValue: [
+                prefillDay ?? 1: DayTiming(periodIDs: periodIDs, startSeconds: startSec, endSeconds: endSec)
+            ])
             _setFirstClassDate = State(initialValue: false)
             _firstClassDate = State(initialValue: Date())
             _savePhotosEnabled = State(initialValue: false)
@@ -137,17 +144,7 @@ struct ClassFormView: View {
 
     private var isValid: Bool {
         guard !className.trimmingCharacters(in: .whitespaces).isEmpty && !selectedDays.isEmpty else { return false }
-        if selectedPeriodIDs.isEmpty {
-            if usePerDayTime && selectedDays.count > 1 {
-                for day in selectedDays {
-                    let s = perDayStartTimes[day] ?? uniformStartTime
-                    let e = perDayEndTimes[day] ?? uniformEndTime
-                    if s >= e { return false }
-                }
-            } else {
-                if uniformStartTime >= uniformEndTime { return false }
-            }
-        }
+        guard selectedDays.allSatisfy({ timing(for: $0).isValid }) else { return false }
         return !excludeBreak || breakStart < breakEnd
     }
 
@@ -325,11 +322,11 @@ struct ClassFormView: View {
                             if isSelected {
                                 if selectedDays.count > 1 { selectedDays.remove(day) }
                             } else {
-                                selectedDays.insert(day)
-                                if perDayStartTimes[day] == nil {
-                                    perDayStartTimes[day] = uniformStartTime
-                                    perDayEndTimes[day] = uniformEndTime
+                                // 同じ時間の授業が多いので、先に選んだ曜日と同じコマを初期値にする
+                                if timings[day] == nil, let base = selectedDays.min() {
+                                    timings[day] = timing(for: base)
                                 }
+                                selectedDays.insert(day)
                             }
                         } label: {
                             Text(WeekdayHelper.shortName(for: day))
@@ -346,86 +343,64 @@ struct ClassFormView: View {
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
-                // 複数曜日が選ばれたとき、per-day設定の存在を常にヒントで伝える
-                if selectedDays.count > 1 {
-                    HStack(spacing: 6) {
-                        Image(systemName: "clock.badge.checkmark")
-                            .font(.caption2)
-                            .foregroundStyle(Color.appGreen)
-                        Text("曜日ごとに異なる時間を個別に設定することもできます")
-                            .font(.caption)
-                            .foregroundStyle(Color.appTextSecondary)
-                    }
+                if ClassPeriodStore.shared.hasPeriods {
+                    Text("コマは続けて複数選べます。選ばない場合は、時刻を直接設定できます。")
+                        .font(.caption)
+                        .foregroundStyle(Color.appTextSecondary)
                 }
             }
             .padding(.vertical, 4)
 
-            if ClassPeriodStore.shared.hasPeriods {
-                PeriodSelectorView(selectedPeriodIDs: $selectedPeriodIDs,
-                                   periods: ClassPeriodStore.shared.periods)
-                    .onChange(of: selectedPeriodIDs) { applyPeriods() }
-                // コマ選択中 + 複数曜日：解除すれば per-day 設定できることを案内
-                if selectedDays.count > 1 && !selectedPeriodIDs.isEmpty {
-                    HStack(spacing: 6) {
-                        Image(systemName: "arrow.turn.down.left")
-                            .font(.caption2)
-                            .foregroundStyle(Color.appGreen.opacity(0.7))
-                        Text("コマの選択を解除すると、曜日ごとに時間を個別入力できます")
-                            .font(.caption)
-                            .foregroundStyle(Color.appTextSecondary)
-                    }
-                }
-            }
-
-            if selectedPeriodIDs.isEmpty {
-                if selectedDays.count > 1 {
-                    Toggle("曜日ごとに異なる時間を設定", isOn: $usePerDayTime)
-                        .tint(Color.appGreen)
-                }
-
-                if !usePerDayTime || selectedDays.count == 1 {
-                    DatePicker("開始時刻", selection: $uniformStartTime, displayedComponents: .hourAndMinute)
-                        .id("uniformStartTime")
-                    DatePicker("終了時刻", selection: $uniformEndTime,   displayedComponents: .hourAndMinute)
-                        .id("uniformEndTime")
-                    if uniformStartTime >= uniformEndTime {
-                        Label("終了時刻は開始時刻より後に設定してください",
-                              systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    }
-                } else {
-                    ForEach(selectedDays.sorted(), id: \.self) { day in
-                        let startBinding = Binding(
-                            get: { perDayStartTimes[day] ?? uniformStartTime },
-                            set: { perDayStartTimes[day] = $0 }
-                        )
-                        let endBinding = Binding(
-                            get: { perDayEndTimes[day] ?? uniformEndTime },
-                            set: { perDayEndTimes[day] = $0 }
-                        )
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(WeekdayHelper.name(for: day))
-                                .font(.caption).fontWeight(.semibold)
-                                .foregroundStyle(Color.appGreen)
-                            DatePicker("開始", selection: startBinding, displayedComponents: .hourAndMinute)
-                                .id("\(day)_startTime")
-                            DatePicker("終了", selection: endBinding,   displayedComponents: .hourAndMinute)
-                                .id("\(day)_endTime")
-                            let s = perDayStartTimes[day] ?? uniformStartTime
-                            let e = perDayEndTimes[day] ?? uniformEndTime
-                            if s >= e {
-                                Label("終了時刻は開始時刻より後に設定してください",
-                                      systemImage: "exclamationmark.triangle.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(.orange)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                }
+            ForEach(selectedDays.sorted(), id: \.self) { day in
+                dayTimingRow(day)
             }
         }
+    }
+
+    /// 1つの曜日のコマ選択。コマを選んでいないとき（コマ未設定を含む）は時刻を直接入力する。
+    private func dayTimingRow(_ day: Int) -> some View {
+        let current = timing(for: day)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(WeekdayHelper.name(for: day))
+                    .font(.subheadline).fontWeight(.bold)
+                    .foregroundStyle(Color.appTextPrimary)
+                Spacer()
+                if !current.periodIDs.isEmpty {
+                    Text(timeRangeText(current))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.appTextSecondary)
+                }
+            }
+            if ClassPeriodStore.shared.hasPeriods {
+                PeriodSelectorView(
+                    selectedPeriodIDs: Binding(
+                        get: { timing(for: day).periodIDs },
+                        set: { ids in updateTiming(day) { $0.selectPeriods(ids) } }
+                    ),
+                    periods: ClassPeriodStore.shared.periods
+                )
+            }
+            if current.periodIDs.isEmpty {
+                DatePicker("開始", selection: Binding(
+                    get: { timing(for: day).start },
+                    set: { date in updateTiming(day) { $0.start = date } }
+                ), displayedComponents: .hourAndMinute)
+                    .id("\(day)_startTime")
+                DatePicker("終了", selection: Binding(
+                    get: { timing(for: day).end },
+                    set: { date in updateTiming(day) { $0.end = date } }
+                ), displayedComponents: .hourAndMinute)
+                    .id("\(day)_endTime")
+            }
+            if !current.isValid {
+                Label("終了時刻は開始時刻より後に設定してください",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     private var breakSection: some View {
@@ -476,27 +451,26 @@ struct ClassFormView: View {
         }
     }
 
-    private func applyPeriods() {
-        let selected = ClassPeriodStore.shared.periods.filter { selectedPeriodIDs.contains($0.id) }
-        guard let minStart = selected.map(\.startSeconds).min(),
-              let maxEnd   = selected.map(\.endSeconds).max() else { return }
+    private func timing(for day: Int) -> DayTiming {
+        timings[day] ?? DayTiming(startSeconds: 9 * 3600, endSeconds: 10 * 3600 + 30 * 60)
+    }
+
+    private func updateTiming(_ day: Int, _ change: (inout DayTiming) -> Void) {
+        var updated = timing(for: day)
+        change(&updated)
+        timings[day] = updated
+    }
+
+    private func timeRangeText(_ timing: DayTiming) -> String {
         let cal = Calendar.current
-        uniformStartTime = cal.date(secondsFromMidnight: minStart)
-        uniformEndTime   = cal.date(secondsFromMidnight: maxEnd)
+        return "\(TimeFormat.hm(cal.secondsFromMidnight(for: timing.start)))〜\(TimeFormat.hm(cal.secondsFromMidnight(for: timing.end)))"
     }
 
     private func save() {
         let cal = Calendar.current
         let sortedDays = selectedDays.sorted()
-        var starts: [Int] = []
-        var ends: [Int] = []
-        let usePerDay = selectedPeriodIDs.isEmpty && usePerDayTime && selectedDays.count > 1
-        for day in sortedDays {
-            let sDate = usePerDay ? (perDayStartTimes[day] ?? uniformStartTime) : uniformStartTime
-            let eDate = usePerDay ? (perDayEndTimes[day] ?? uniformEndTime) : uniformEndTime
-            starts.append(cal.secondsFromMidnight(for: sDate))
-            ends.append(cal.secondsFromMidnight(for: eDate))
-        }
+        let starts = sortedDays.map { cal.secondsFromMidnight(for: timing(for: $0).start) }
+        let ends = sortedDays.map { cal.secondsFromMidnight(for: timing(for: $0).end) }
         let trimmedName = className.trimmingCharacters(in: .whitespaces)
         let trimmedProf = professor.trimmingCharacters(in: .whitespaces)
         let trimmedRoom = room.trimmingCharacters(in: .whitespaces)
@@ -547,57 +521,36 @@ struct AddClassView: View {
 
 // MARK: - コマ複数選択
 
-/// コマ（時限）を複数選択できるビュー。連続コマ授業は開始＝最も早いコマ、終了＝最も遅いコマで扱う。
+/// コマ（時限）を複数選択できる横並びのボタン。
 struct PeriodSelectorView: View {
     @Binding var selectedPeriodIDs: Set<Int>
     let periods: [ClassPeriod]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("コマ（連続する複数コマを選択できます）")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(periods) { period in
-                        let isSelected = selectedPeriodIDs.contains(period.id)
-                        Button {
-                            if isSelected { selectedPeriodIDs.remove(period.id) }
-                            else { selectedPeriodIDs.insert(period.id) }
-                        } label: {
-                            VStack(spacing: 2) {
-                                Text("\(period.id)")
-                                    .font(.system(size: 15, weight: .bold))
-                                Text(period.timeRange)
-                                    .font(.system(size: 9))
-                            }
-                            .frame(minWidth: 66)
-                            .padding(.vertical, 8)
-                            .padding(.horizontal, 6)
-                            .background(isSelected ? Color.appGreen : Color.gray.opacity(0.15))
-                            .foregroundStyle(isSelected ? Color.appOnAccent : Color.appTextPrimary)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(periods) { period in
+                    let isSelected = selectedPeriodIDs.contains(period.id)
+                    Button {
+                        if isSelected { selectedPeriodIDs.remove(period.id) }
+                        else { selectedPeriodIDs.insert(period.id) }
+                    } label: {
+                        VStack(spacing: 2) {
+                            Text("\(period.id)")
+                                .font(.system(size: 15, weight: .bold))
+                            Text(period.timeRange)
+                                .font(.system(size: 9))
                         }
-                        .buttonStyle(.plain)
+                        .frame(minWidth: 66)
+                        .padding(.vertical, 8)
+                        .padding(.horizontal, 6)
+                        .background(isSelected ? Color.appGreen : Color.gray.opacity(0.15))
+                        .foregroundStyle(isSelected ? Color.appOnAccent : Color.appTextPrimary)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
+                    .buttonStyle(.plain)
                 }
             }
-            if !selectedPeriodIDs.isEmpty {
-                Text("設定時間: \(spanDisplay)")
-                    .font(.caption)
-                    .foregroundStyle(Color.appGreen)
-            }
-            Text("コマを選択しない場合は、下で時刻を手動で設定できます。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
-        .padding(.vertical, 4)
-    }
-
-    private var spanDisplay: String {
-        let selected = periods.filter { selectedPeriodIDs.contains($0.id) }
-        guard let minStart = selected.map(\.startSeconds).min(),
-              let maxEnd   = selected.map(\.endSeconds).max() else { return "-" }
-        return "\(TimeFormat.hm(minStart))〜\(TimeFormat.hm(maxEnd))"
     }
 }
